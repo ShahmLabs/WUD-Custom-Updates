@@ -1,0 +1,13 @@
+{
+  "Enabled": false,
+  "MinimumRecoveryCopiesPerService": 3,
+  "MinimumRetentionDays": 14,
+  "ProtectUnresolvedTransactions": true,
+  "ProtectQuarantinedCandidates": true,
+  "ProtectReferencedImages": true,
+  "ProtectRunningContainerImages": true,
+  "AllowForcedImageRemoval": false,
+  "AllowVolumePrune": false,
+  "AllowSystemPrune": false,
+  "RequireExclusiveDeploymentLock": true
+}

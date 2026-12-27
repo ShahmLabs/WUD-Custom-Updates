@@ -1,0 +1,33 @@
+{
+  "open-webui": {
+    "Monitors": [
+      59,
+      2
+    ],
+    "RecoveryTimeoutSeconds": 840
+  },
+  "qbittorrent": {
+    "Monitors": [
+      68,
+      15,
+      16
+    ],
+    "RecoveryTimeoutSeconds": 840
+  },
+  "local-prowlarr": {
+    "Monitors": [
+      73,
+      18,
+      17
+    ],
+    "RecoveryTimeoutSeconds": 840
+  },
+  "local-sonarr": {
+    "Monitors": [
+      70,
+      19,
+      20
+    ],
+    "RecoveryTimeoutSeconds": 840
+  }
+}

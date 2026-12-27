@@ -1,0 +1,141 @@
+{
+  "services": {
+    "wud": {
+      "image": "local/wud-managed:v15-local-registry-41d67cb7c8cb",
+      "environment": {
+        "WUD_TRIGGER_COMMAND_INDEXERS_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_INDEXERS_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_INDEXERS_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_INDEXERS_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_INDEXERS_CMD": "node /home/node/app/Request-ManagedUpdate.cjs indexers",
+        "WUD_TRIGGER_COMMAND_MEDIA_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_MEDIA_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_MEDIA_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_MEDIA_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_MEDIA_CMD": "node /home/node/app/Request-ManagedUpdate.cjs media",
+        "WUD_TRIGGER_COMMAND_LIBRARIES_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_LIBRARIES_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_LIBRARIES_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_LIBRARIES_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_LIBRARIES_CMD": "node /home/node/app/Request-ManagedUpdate.cjs libraries",
+        "WUD_TRIGGER_COMMAND_DOWNLOADS_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_DOWNLOADS_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_DOWNLOADS_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_DOWNLOADS_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_DOWNLOADS_CMD": "node /home/node/app/Request-ManagedUpdate.cjs downloads",
+        "WUD_TRIGGER_COMMAND_WEBUI_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_WEBUI_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_WEBUI_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_WEBUI_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_WEBUI_CMD": "node /home/node/app/Request-ManagedUpdate.cjs webui",
+        "WUD_TRIGGER_COMMAND_APPLICATIONS_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_APPLICATIONS_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_APPLICATIONS_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_APPLICATIONS_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_APPLICATIONS_CMD": "node /home/node/app/Request-ManagedUpdate.cjs applications",
+        "WUD_TRIGGER_COMMAND_AWAC_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_AWAC_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_AWAC_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_AWAC_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_AWAC_CMD": "node /home/node/app/Request-ManagedUpdate.cjs awac",
+        "WUD_TRIGGER_COMMAND_INFERENCE_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_INFERENCE_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_INFERENCE_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_INFERENCE_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_INFERENCE_CMD": "node /home/node/app/Request-ManagedUpdate.cjs inference",
+        "WUD_TRIGGER_COMMAND_MARIADB_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_MARIADB_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_MARIADB_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_MARIADB_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_MARIADB_CMD": "node /home/node/app/Request-ManagedUpdate.cjs mariadb",
+        "WUD_TRIGGER_COMMAND_PHOTOS_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_PHOTOS_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_PHOTOS_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_PHOTOS_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_PHOTOS_CMD": "node /home/node/app/Request-ManagedUpdate.cjs photos",
+        "WUD_TRIGGER_COMMAND_POSTGRES_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_POSTGRES_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_POSTGRES_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_POSTGRES_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_POSTGRES_CMD": "node /home/node/app/Request-ManagedUpdate.cjs postgres",
+        "WUD_TRIGGER_COMMAND_PROXY_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_PROXY_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_PROXY_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_PROXY_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_PROXY_CMD": "node /home/node/app/Request-ManagedUpdate.cjs proxy",
+        "WUD_TRIGGER_COMMAND_REDIS_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_REDIS_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_REDIS_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_REDIS_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_REDIS_CMD": "node /home/node/app/Request-ManagedUpdate.cjs redis",
+        "WUD_TRIGGER_COMMAND_AIO_AUTO": "false",
+        "WUD_TRIGGER_COMMAND_AIO_INCLUDEBYDEFAULT": "false",
+        "WUD_TRIGGER_COMMAND_AIO_MODE": "simple",
+        "WUD_TRIGGER_COMMAND_AIO_TIMEOUT": "3600000",
+        "WUD_TRIGGER_COMMAND_AIO_CMD": "node /home/node/app/Request-ManagedUpdate.cjs aio"
+      },
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "D:/Docker/Maintenance/WUD-Custom-Updates/manual-bridge/requests",
+          "target": "/managed-bridge/requests",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "source": "D:/Docker/Maintenance/WUD-Custom-Updates/manual-bridge/responses",
+          "target": "/managed-bridge/responses",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "D:/Docker/Maintenance/WUD-Custom-Updates/manual-bridge/key",
+          "target": "/managed-bridge/key",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "D:/Docker/Maintenance/WUD-Custom-Updates/dashboard-groups/Route.cjs",
+          "target": "/home/node/app/Route.cjs",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "D:/Docker/Maintenance/WUD-Custom-Updates/dashboard-groups/Request-ManagedUpdate.cjs",
+          "target": "/home/node/app/Request-ManagedUpdate.cjs",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "D:/Docker/Maintenance/WUD-Custom-Updates/dashboard-groups/associatedTriggers.js",
+          "target": "/home/node/app/dist/triggers/associatedTriggers.js",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "D:/Docker/Maintenance/WUD-Custom-Updates/dashboard-groups/Command.js",
+          "target": "/home/node/app/dist/triggers/providers/command/Command.js",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "D:/Docker/Maintenance/WUD-Custom-Updates/dashboard-groups/386.e1d93fe4.js",
+          "target": "/home/node/app/ui/js/386.e1d93fe4.js",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "D:/Docker/Maintenance/WUD-Custom-Updates/dashboard-groups/Manual.json",
+          "target": "/home/node/app/Manual.json",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "D:/Docker/Maintenance/WUD-Custom-Updates/dashboard-groups/Docker.js",
+          "target": "/home/node/app/dist/watchers/providers/docker/Docker.js",
+          "read_only": true
+        }
+      ]
+    }
+  }
+}

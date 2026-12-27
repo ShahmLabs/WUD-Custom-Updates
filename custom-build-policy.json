@@ -1,0 +1,144 @@
+[
+  {
+    "ObservedImages": [
+      {
+        "ImageId": "sha256:72ac66121c747b7cb5fc9034e7f3e93454a01094630f54e3b08e972ce937802d",
+        "Container": "private-coredns"
+      }
+    ],
+    "Dockerfile": "Dockerfile",
+    "BaseDefinitions": [
+      "FROM coredns/coredns:1.15.0"
+    ],
+    "BuildEnabled": true,
+    "AutomaticDeploy": false,
+    "Containers": [
+      "private-coredns"
+    ],
+    "DockerfileSHA256": "22B01A202FCB19CF895AF7DF9B848415F9E2E89BA47F0BDB456A4C3E598427E4",
+    "Context": "D:\\Docker\\Maintenance\\WUD-Custom-Updates\\BuildSources\\coredns"
+  },
+  {
+    "ObservedImages": [
+      {
+        "ImageId": "sha256:ff4636a57b1a1808a9445856c2c44fde03e6529c8cd78cd83313d48e69b8eba2",
+        "Container": "rustdesk-hbbs"
+      },
+      {
+        "ImageId": "sha256:ff4636a57b1a1808a9445856c2c44fde03e6529c8cd78cd83313d48e69b8eba2",
+        "Container": "rustdesk-hbbr"
+      }
+    ],
+    "Dockerfile": "Dockerfile",
+    "BaseDefinitions": [
+      "FROM rustdesk/rustdesk-server:latest"
+    ],
+    "BuildEnabled": true,
+    "AutomaticDeploy": false,
+    "Containers": [
+      "rustdesk-hbbs",
+      "rustdesk-hbbr"
+    ],
+    "DockerfileSHA256": "91EB07E50F93218A090E87399456FFB985848BF77C443423FE5A8707E22635C5",
+    "Context": "D:\\Docker\\Maintenance\\WUD-Custom-Updates\\BuildSources\\rustdesk"
+  },
+  {
+    "ObservedImages": [
+      {
+        "ImageId": "sha256:d49a07dd9ef56db49aa0ebcf8762421ffb5cbc983b4d56b9c9d11b5a636e7323",
+        "Container": "local-uptime-kuma"
+      }
+    ],
+    "Dockerfile": "Dockerfile",
+    "BaseDefinitions": [
+      "FROM louislam/uptime-kuma:2"
+    ],
+    "BuildEnabled": false,
+    "AutomaticDeploy": false,
+    "Containers": [
+      "local-uptime-kuma"
+    ],
+    "DockerfileSHA256": "416FFD00D1F28E9CA22A446637B73940E2CDEA4A24DFECDDE0023F4B24C49F89",
+    "Context": "D:\\Docker\\Compose\\uptime-kuma\\Year-Badges",
+    "RequiredValidation": [
+      "Pinned upstream base digest",
+      "Year badges patch",
+      "Database compatibility",
+      "Status page functionality",
+      "Monitor heartbeat integrity"
+    ],
+    "ProvenanceStatus": "SourceConfirmed"
+  },
+  {
+    "ObservedImages": [
+      {
+        "ImageId": "sha256:6cbfe8a9b898290e933c63f98d752031a695d8a6b8ede3eb9b87af112939b6be",
+        "Container": "local-whispersubs-chunk-proxy"
+      }
+    ],
+    "Dockerfile": "Dockerfile.chunk-proxy-py315",
+    "BaseDefinitions": [
+      "FROM python:3.15-slim"
+    ],
+    "BuildEnabled": false,
+    "AutomaticDeploy": false,
+    "Containers": [
+      "local-whispersubs-chunk-proxy"
+    ],
+    "DockerfileSHA256": "1E3B07C2B5893E41967DDDA6D75BA3CA44AC97F5EFE062374602F3173F8C4201",
+    "Context": "D:\\Docker\\Compose\\whispersubs-worker",
+    "BaseImage": "python:3.15-slim",
+    "Dependencies": {
+      "audioop-lts": "0.2.2"
+    },
+    "RequiredValidation": [
+      "Pinned base digest",
+      "Audioop import",
+      "Audio RMS calculation",
+      "Proxy health endpoint"
+    ],
+    "ProvenanceStatus": "DockerfileConfirmed"
+  },
+  {
+    "AutomaticDeploy": false,
+    "Context": "D:\\Docker\\Compose\\whispersubs-worker\\worker",
+    "ObservedImages": [
+      {
+        "ImageId": "sha256:65c532408f179bb9b4f7e226550c5a55e1bb05ff4409e138cf8c4aa381e63342",
+        "Container": "local-whispersubs-gpu-worker"
+      }
+    ],
+    "Dockerfile": "Dockerfile",
+    "BaseDefinitions": [
+      "FROM ${BUILD_IMAGE} AS build",
+      "FROM ${RUNTIME_IMAGE} AS runtime"
+    ],
+    "Containers": [
+      "local-whispersubs-gpu-worker"
+    ],
+    "DockerfileSHA256": "985A5E4052F551F6E5566D9EEEE905706D51BDE59EDF9BC41418553EBEBCE0A0",
+    "RequiredBackend": "CUDA",
+    "BuildEnabled": false,
+    "VerifiedRuntimeArguments": {
+      "VAD_MODEL_FILE": "ggml-silero-v5.1.2.bin",
+      "APP_UID": "1001",
+      "INSTALL_VULKAN": "false",
+      "INSTALL_FFMPEG": "false"
+    },
+    "ProposedBuildArguments": {
+      "BUILD_IMAGE": "nvidia/cuda:12.6.3-devel-ubuntu24.04",
+      "RUNTIME_IMAGE": "nvidia/cuda:12.6.3-runtime-ubuntu24.04",
+      "WHISPER_VERSION": "v1.9.5",
+      "WHISPER_CMAKE_FLAGS": "-DGGML_CUDA=ON -DGGML_VULKAN=OFF -DGGML_NATIVE=OFF -DCMAKE_CUDA_ARCHITECTURES=86"
+    },
+    "RequiredValidation": [
+      "Pinned build and runtime base digests",
+      "CUDA backend present",
+      "GPU inference succeeds",
+      "Model cache preserved",
+      "Non-root UID 1001",
+      "VAD model integrity"
+    ],
+    "ProvenanceStatus": "RuntimeRecovered_BuildReconstructed"
+  }
+]

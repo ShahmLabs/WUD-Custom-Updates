@@ -1,0 +1,52 @@
+{
+  "Schema": 1,
+  "CreatedAt": "2026-12-02T03:19:01.1193964+03:00",
+  "HistoricalBuildAttestation": false,
+  "ExistingImagesUpdateAuthorized": false,
+  "Purpose": "Prospective provenance requirements for future local image builds",
+  "RequiredForFutureBuildAcceptance": [
+    "Container name",
+    "Immutable image ID",
+    "Image tag",
+    "Build timestamp",
+    "Exact Dockerfile SHA256",
+    "Exact local source input SHA256 values",
+    "Base image immutable digest or image ID",
+    "Build command or builder receipt",
+    "Successful post-build runtime verification"
+  ],
+  "ObservedInputs": [
+    {
+      "Path": "D:\\Docker\\Compose\\uptime-kuma\\Year-Badges\\Dockerfile",
+      "SHA256": "416FFD00D1F28E9CA22A446637B73940E2CDEA4A24DFECDDE0023F4B24C49F89"
+    },
+    {
+      "Path": "D:\\Docker\\Compose\\uptime-kuma\\Year-Badges\\patch-kuma.js",
+      "SHA256": "C0126E0268CCA88E8208A90E0107F2CA2BB05974695D2F4D6E8A51F5E4FF6F8C"
+    },
+    {
+      "Path": "D:\\Docker\\Compose\\whispersubs-worker\\Dockerfile.chunk-proxy-py315",
+      "SHA256": "1E3B07C2B5893E41967DDDA6D75BA3CA44AC97F5EFE062374602F3173F8C4201"
+    },
+    {
+      "Path": "D:\\Docker\\Compose\\whispersubs-worker\\worker\\Dockerfile",
+      "SHA256": "985A5E4052F551F6E5566D9EEEE905706D51BDE59EDF9BC41418553EBEBCE0A0"
+    },
+    {
+      "Path": "D:\\Docker\\Compose\\whispersubs-worker\\worker\\adapter.py",
+      "SHA256": "FAF98E17A859D96DA367343D154AFC160462CBDB5FFD2FC551ADA21B9FF1B59D"
+    },
+    {
+      "Path": "D:\\Docker\\Compose\\whispersubs-worker\\worker\\entrypoint.sh",
+      "SHA256": "CD15C1C804FE170C85A2DAAACC3A7DBB5AFABFE8C3875F4EC7F9961876A49DA3"
+    },
+    {
+      "Path": "D:\\Docker\\Compose\\wud\\event-watcher\\watcher.rich.py",
+      "SHA256": "BEE11FCC63BEAF66B14254559CCFF13DE1DBE863FCE0AAF4A27EE859B9F8864D"
+    },
+    {
+      "Path": "D:\\Docker\\Compose\\wud\\event-watcher\\scan_heartbeat.py",
+      "SHA256": "73F54EE5C0A14FD4D21B389502F7DA5C7D8D3E4A90E9508A0736570248A1666D"
+    }
+  ]
+}

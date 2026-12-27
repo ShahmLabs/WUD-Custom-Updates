@@ -1,0 +1,43 @@
+{
+  "CreatedAt": "2026-11-24T02:13:18.6653363+03:00",
+  "RecoveredSources": [
+    {
+      "Name": "coredns",
+      "Container": "private-coredns",
+      "Upstream": "coredns/coredns:1.15.0",
+      "Dockerfile": "D:\\Docker\\Maintenance\\WUD-Custom-Updates\\BuildSources\\coredns\\Dockerfile",
+      "ProbeHash": "8D7BDA81758A8B9F7B15DEA4994C380B8097D7A4C594568B5B1A1030B567D669"
+    },
+    {
+      "Name": "rustdesk",
+      "Container": "rustdesk-hbbs",
+      "Upstream": "rustdesk/rustdesk-server:latest",
+      "Dockerfile": "D:\\Docker\\Maintenance\\WUD-Custom-Updates\\BuildSources\\rustdesk\\Dockerfile",
+      "ProbeHash": "8D7BDA81758A8B9F7B15DEA4994C380B8097D7A4C594568B5B1A1030B567D669"
+    }
+  ],
+  "ExistingSources": [
+    {
+      "Dockerfile": "D:\\Docker\\Compose\\uptime-kuma\\Year-Badges\\Dockerfile",
+      "Hash": "416FFD00D1F28E9CA22A446637B73940E2CDEA4A24DFECDDE0023F4B24C49F89",
+      "BaseImages": [
+        "FROM louislam/uptime-kuma:2"
+      ]
+    },
+    {
+      "Dockerfile": "D:\\Docker\\Compose\\whispersubs-worker\\Dockerfile.chunk-proxy-py315",
+      "Hash": "1E3B07C2B5893E41967DDDA6D75BA3CA44AC97F5EFE062374602F3173F8C4201",
+      "BaseImages": [
+        "FROM python:3.15-slim"
+      ]
+    },
+    {
+      "Dockerfile": "D:\\Docker\\Compose\\whispersubs-worker\\worker\\Dockerfile",
+      "Hash": "985A5E4052F551F6E5566D9EEEE905706D51BDE59EDF9BC41418553EBEBCE0A0",
+      "BaseImages": [
+        "FROM ${BUILD_IMAGE} AS build",
+        "FROM ${RUNTIME_IMAGE} AS runtime"
+      ]
+    }
+  ]
+}
