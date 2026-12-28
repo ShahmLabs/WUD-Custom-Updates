@@ -1,0 +1,2 @@
+Set s = CreateObject("WScript.Shell")
+WScript.Quit s.Run("""C:\Program Files\Python313\pythonw.exe"" -I -S -B -c ""import sys,subprocess as s;sys.exit(s.call(sys.argv[1:],creationflags=s.CREATE_NO_WINDOW))"" " & """C:\Program Files\PowerShell\7\pwsh.exe"" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""D:\Docker\Maintenance\WUD-Custom-Updates\SQLite-Backup-Automation\Invoke-WUD-SQLite-Backup-Retention-Scheduled.ps1""", 0, False)

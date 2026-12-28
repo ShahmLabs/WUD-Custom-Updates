@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "package": "WUD SQLite Backup Automation Deployment V1.5.1",
+  "files": [
+    {
+      "name": "Install-WUD-SQLite-Backup-Automation.ps1",
+      "sha256": "ce6abc5c9d43261feaa7bbf6d75184331e1195312c8b07e330a77461b1839152",
+      "bytes": 37915
+    },
+    {
+      "name": "Invoke-WUD-SQLite-Backup-Retention-Scheduled.ps1",
+      "sha256": "b1ea9176807619514c706a3fb5ac265103fff8d0343ce9961b7d89ebc3ace954",
+      "bytes": 12061
+    },
+    {
+      "name": "Invoke-WUD-SQLite-Backup-Retention.ps1",
+      "sha256": "e1ab64514be18ddd5585922313427963b8afef4c9f3875c7c3365c156ee68bee",
+      "bytes": 31855
+    },
+    {
+      "name": "Invoke-WUD-SQLite-Backup.ps1",
+      "sha256": "92c1d01591924d0ab8c45c84662d2474b03f7b93ec3869e1d430044279fdf421",
+      "bytes": 53771
+    },
+    {
+      "name": "Test-WUD-SQLite-Backup-Candidate.ps1",
+      "sha256": "ba92eeac885b60cde10f5f8ddc468cdabb59b36202c24dc986f327b6e027c9b1",
+      "bytes": 4509
+    },
+    {
+      "name": "Test-WUD-SQLite-Backup-Retention.ps1",
+      "sha256": "8acf6a17bb5ed1b99a1ca0237e58500f3a507d4b92de07032c25dc7504587b76",
+      "bytes": 2989
+    },
+    {
+      "name": "Test-WUD-SQLite-Deployment-Package.ps1",
+      "sha256": "200b3f818e1c3697111c613b99bdfe72b4dc4dcb9d342efb85e6f59e12da49b2",
+      "bytes": 12724
+    },
+    {
+      "name": "Verify-WUD-SQLite-Backup-Automation.ps1",
+      "sha256": "1497f340809b7c114ea17a0f2941f3a3017c252347659cf20e2b962290fe8393",
+      "bytes": 12002
+    },
+    {
+      "name": "WUD-SQLite-Locks.ps1",
+      "sha256": "0fe3671132a49c1606ff398757cec257614a73ea5be44bce3391b1fc258312b3",
+      "bytes": 2272
+    }
+  ]
+}
