@@ -27,15 +27,16 @@ import sys
 import time
 
 HERE = Path(__file__).resolve().parent
-ROOT = Path(r'D:\Docker\Maintenance\WUD-Custom-Updates')
+DOCKER_ROOT = Path(os.getenv('WUD_DOCKER_ROOT', 'D:/Docker'))
+ROOT = DOCKER_ROOT / 'Maintenance/WUD-Custom-Updates'
 MAP = ROOT.parent / 'Canonical-Docker-Deploy/deployment-map.json'
 BLOCK = ROOT / 'deployment-blocked.json'
 POLICY = json.loads((HERE / 'Manual.json').read_bytes())
 ALPINE = 'sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f'
 EXTERNAL = {
-    'artex': Path(r'C:\Users\LabUser\Documents\ARTEX\docker-compose.yml'),
-    'pocketrisu': Path(r'D:\Docker\Compose\pocketrisu\compose.yaml'),
-    'dashboarr': Path(r'D:\Docker\Compose\dashboarr\compose.yaml'),
+    'artex': Path.home() / 'Documents/ARTEX/docker-compose.yml',
+    'pocketrisu': DOCKER_ROOT / 'Compose/pocketrisu/compose.yaml',
+    'dashboarr': DOCKER_ROOT / 'Compose/dashboarr/compose.yaml',
 }
 
 
@@ -332,7 +333,7 @@ def offline_rollback(state, before, previous, image, networks):
     from update_transaction import UpdateTransaction
     from whisper_admission import keyfile
 
-    path = Path(r'D:\Docker\Compose\ollama\compose.yaml')
+    path = (DOCKER_ROOT / 'Compose/ollama/compose.yaml')
     marker = path.with_name('.awac-update-ambiguous.json')
     client = Client(('127.0.0.1', 11435), keyfile(state / 'gateway.key'))
 
@@ -410,7 +411,7 @@ def run_ollama(image, previous, networks, saved, record=None):
     mode('normal')
     check_idle('ollama')
     require(preset() == saved, 'AWAC preset changed')
-    before = Path(r'D:\Docker\Compose\ollama\compose.yaml').read_bytes()
+    before = (DOCKER_ROOT / 'Compose/ollama/compose.yaml').read_bytes()
     awac('maintenance')
     try:
         mode('maintenance')
