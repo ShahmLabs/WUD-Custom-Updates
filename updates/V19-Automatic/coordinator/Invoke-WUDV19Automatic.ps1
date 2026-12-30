@@ -18,12 +18,12 @@ function Test-ReviewedMobileHost($task) {
         $controller.Actions[0].Execute -ine 'C:\Program Files\PowerShell\7\pwsh.exe' -or
         $controller.Actions[0].Arguments -cne '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Program Files\HomeLab\AWAC\Controller\Start-AWACController.ps1"') { return $false }
     $pins = @{
-        'Mobile\awac-mobile-host.exe' = 'EBF834B0FAB8C270B973B9C3AA25EDBD295EFDC0AE0EBE483B5CE28EF7C2DB50'
+        'Mobile\awac-mobile-host.exe' = '860F29048F5C41C32F9A512F1896F0A6BE1B85E582FA989BA24BB53E1F21D98E'
         'Mobile\bridge.py' = 'C19B4DD1C04EC95A4AF078E9C2F45B4583055F480F347954022A0772076D55E7'
-        'Controller\Start-AWACController.ps1' = '96670FAC8B1F24FC31CE325BE551A2771C53B7D52ED99657CC2F7FB463D175C8'
+        'Controller\Start-AWACController.ps1' = '28EA4040902B17314D1BE5EFE06F1B7FACBC202114B004FFA72FA4F28AD01117'
         'Controller\state\production_host_memory.py' = '7FAC6DA60BA35E4930183AE2F8535BE59C30AD48E9F51114F3680522C7B2F6C7'
-        'Controller\state\native-residency\code-direct-27b-v1\residency_runtime.py' = '9B33243ADD2B3ECEA72DF7F2E68D0BA961A8B9F3CD95C104076F16C8F4FD791B'
-        'Controller\state\native-residency\code-direct-27b-v1\residency_requests.py' = '08186829E0E91E5D5A605928509209B0E2D7A73120FD20DCE403052348FE1545'
+        'Controller\state\native-residency\code-direct-27b-v1\residency_runtime.py' = '21834281EB44F0EEC1871C481037D1452FF996B52753041A3CCAF2869BC1EBDF'
+        'Controller\state\native-residency\code-direct-27b-v1\residency_requests.py' = 'CF8F62C71F6E8E4FFCD19FD459F2AA966EB78AB6B4F1340187A0290F35EDC80B'
     }
     foreach ($name in $pins.Keys) {
         if ((Get-FileHash -LiteralPath "$base\$name" -ErrorAction Stop).Hash -cnotin @($pins[$name])) { return $false }
@@ -248,7 +248,7 @@ $ErrorActionPreference='Stop'
 # Included in the pinned runner. Resolve the policy channel again for each signed click.
 # Included in the pinned runner. Resolve the policy channel again for each signed click.
 function Test-AiRelease {
-    (Get-FileHash 'C:\Program Files\HomeLab\AWAC\Controller\Start-AWACController.ps1').Hash -ceq '96670FAC8B1F24FC31CE325BE551A2771C53B7D52ED99657CC2F7FB463D175C8'
+    (Get-FileHash 'C:\Program Files\HomeLab\AWAC\Controller\Start-AWACController.ps1').Hash -ceq '28EA4040902B17314D1BE5EFE06F1B7FACBC202114B004FFA72FA4F28AD01117'
 }
 function Read-DashboardRequest($repos) {
     $bridge = Join-Path $maintenance 'manual-bridge'
