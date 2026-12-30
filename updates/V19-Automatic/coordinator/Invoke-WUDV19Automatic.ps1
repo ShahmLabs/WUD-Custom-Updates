@@ -75,17 +75,27 @@ function Assert-Parser([string]$Path) {
     $null=[Management.Automation.Language.Parser]::ParseFile($Path,[ref]$parserTokens,[ref]$parserErrors)
     if (@($parserErrors).Count) { throw "PowerShell parser failure in $Path : $($parserErrors[0].Message)" }
 }
-function Open-TransactionLock([string]$Path) {
+function Open-TransactionLock([string]$Path,[switch]$RecordConflict) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     while ($true) {
         try { return [IO.File]::Open($Path,'OpenOrCreate','ReadWrite','None') }
         catch [IO.IOException] {
             if (($_.Exception.HResult -band 0xffff) -notin @(32,33)) { throw }
             if (Get-Variable DashboardId -ValueOnly -ErrorAction SilentlyContinue) { throw 'Update lock busy' }
-            if ($clock.Elapsed.TotalSeconds -ge 30) { throw }
+            if ($clock.Elapsed.TotalSeconds -ge 30) {
+                $name = [IO.Path]::GetFileName($Path)
+                if ($RecordConflict) { [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'lock-conflict.txt'),$name) }
+                throw "Maintenance tasks active: $name busy for 30 seconds"
+            }
             Start-Sleep -Milliseconds 250
         }
     }
+}
+function Add-TransactionLock([string]$Source,[string]$Variable,[string]$Name) {
+    $path = "(Join-Path `$root '$Name')"
+    $original = "$Variable=[IO.File]::Open($path,'OpenOrCreate','ReadWrite','None')"
+    $helper = 'function Open-TransactionLock {' + ${function:Open-TransactionLock}.ToString() + '}' + [char]10
+    Replace-Exact $Source $original ($helper + "$Variable=Open-TransactionLock $path -RecordConflict") 1
 }
 function Close-TransactionLocks {
     for ($index=$heldLocks.Count-1; $index -ge 0; $index--) { $heldLocks[$index].Dispose() }
@@ -248,6 +258,9 @@ $ErrorActionPreference='Stop'
     $pullFunctions = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ImmutablePull.ps1'),$utf8)
     $retryFunctions = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'RegistryRetry.ps1'),$utf8)
     $coordinatorText = Replace-Exact $coordinatorText 'function Prepare([string]$name,[string]$candidate){' ($retryFunctions+"`n"+$pullFunctions+"`n"+'function Prepare([string]$name,[string]$candidate){') 1
+    # The preflight releases its locks before these child processes start.
+    $coordinatorText = Add-TransactionLock $coordinatorText '$runLock' 'coordinator.lock'
+    $dispatcherText = Add-TransactionLock $dispatcherText '$lock' 'managed-update.lock'
     Save-StageText 'Invoke-WUD-ProductionCoordinator-GuardedTrial.ps1' $coordinatorText
     Save-StageText 'Window.py' ([IO.File]::ReadAllText("$PSScriptRoot\Window.py"))
     $dispatcherText = Add-WindowHooks $dispatcherText
@@ -585,6 +598,11 @@ try {
     $report.BridgeEnabledMarkerPresentAfter=Test-Path -LiteralPath (Join-Path $maintenance 'manual-bridge\enabled.json')
     if ($report.ProductionApprovalPresentAfter -or $report.BridgeEnabledMarkerPresentAfter) { throw 'Unexpected production authorization appeared during the trial; preserve it for review.' }
     if ($report.UnrelatedContainerChanges.Count) { throw 'Unrelated container identity changed during trial; review required.' }
+    $conflict = Join-Path $stageRoot 'lock-conflict.txt'
+    if ($report.CoordinatorExit -ne 0 -and !$report.BreakerPresent -and (Test-Path -LiteralPath $conflict -PathType Leaf)) {
+        $name = [IO.File]::ReadAllText($conflict)
+        if ($name -cin 'coordinator.lock','managed-update.lock') { throw "Maintenance tasks active: $name busy for 30 seconds" }
+    }
     if ($report.CoordinatorExit -ne 0 -or $report.BreakerPresent) { throw 'Coordinator trial failed or withheld deployment. Existing breaker and recovery evidence preserved.' }
     if ($report.Attempts.Count -eq 1 -and $report.Attempts[0].Container -ceq 'open-webui' -and $report.Attempts[0].IdentityMatches -and $report.Attempts[0].Status -ceq 'Healthy' -and $report.AfterOpenWebUI.ImageId -ceq $report.Attempts[0].CandidateId -and $report.AfterOpenWebUI.Health -ceq 'healthy') {
         $report.Status='AutomaticRouteTrialPassed'
