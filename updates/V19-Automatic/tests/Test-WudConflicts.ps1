@@ -46,4 +46,43 @@ foreach ($changed in @(@('Health','unhealthy'),@('Status','CheckFailed'),@('Cand
     if (Test-CurrentWebUI @($row)) { throw "Standby hid a changed $($changed[0])" }
 }
 if (Test-WhisperStandby $PSScriptRoot ([datetime]::UtcNow) 'Dispatcher failed') { throw 'Unrelated failure accepted' }
-'PASS: conflict scope, shared locks, public reason codes and standby rules'
+# Use a time inside the former blackout and exercise both authorization lengths.
+& {
+    $nowForTest = [datetime]'2026-12-30T16:15:00'
+    function Get-Date { $nowForTest }
+    function Get-ScheduledTask { $jobs }
+    function Get-ScheduledTaskInfo($InputObject) { $InputObject }
+    function New-JobCase($Path,$Name,$Minutes,$State='Ready') {
+        [pscustomobject]@{TaskPath=$Path; TaskName=$Name; State=$State; NextRunTime=$nowForTest.AddMinutes($Minutes)}
+    }
+    $wud = '\HomeLab\Docker\WUD\'
+    $jobs = @(
+        New-JobCase $awac StartMobileHost 1
+        New-JobCase $awac ReleaseGamingMemory 2
+        New-JobCase $awac MaintainWhisperSubsMonitoring 0 Running
+        New-JobCase $wud BackupDatabase 5 Disabled
+        New-JobCase $wud RecoverRegistry -2
+        New-JobCase $hevc CoordinateEncoding 4
+    )
+    Assert-WudNoConflict AI open-webui
+    Assert-WudNoConflict Independent local-uptime-kuma
+    $jobs += New-JobCase $wud RecoverRegistry 30
+    $found = @(Get-WudConflicts AI open-webui)
+    if ($found.Count -ne 1 -or $found[0] -cne 'RecoverRegistry scheduled 2026-12-30 16:45:00') { throw 'Missing upcoming registry work' }
+    $caught = $false
+    try { Assert-WudNoConflict AI open-webui } catch {
+        if ($WudBlockCodes[(Get-WudBlockExit $_.Exception.Message)] -cne 'UpcomingMaintenance') { throw }
+        $caught = $true
+    }
+    if (!$caught) { throw 'Upcoming maintenance did not block' }
+    $jobs = @(New-JobCase $hevc MaintainStaging 15)
+    Assert-WudNoConflict Media local-lidarr
+    if (!(Get-WudConflicts Media local-sonarr)) { throw 'Staging uses Sonarr' }
+    $jobs = @(New-JobCase $hevc CoordinateEncoding 16)
+    Assert-WudNoConflict Media local-sonarr
+    $jobs = @(New-JobCase $wud BackupDatabase 31)
+    Assert-WudNoConflict AI open-webui
+    $jobs += New-JobCase $hevc CoordinateEncoding 1 Queued
+    if ((Get-WudConflicts Media local-sonarr) -ne 'CoordinateEncoding') { throw 'Queued job did not take precedence' }
+}
+'PASS: conflict scope, scheduled overlaps, shared locks, public reason codes and standby rules'

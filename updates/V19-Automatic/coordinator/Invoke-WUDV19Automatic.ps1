@@ -439,9 +439,9 @@ $safeTargets=@{
         # The scheduled batch can contain independent library and media updates.
         if (!$DashboardId) {
             $serviceScope = Get-WudScope $name
-            $conflicts = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { Test-WudConflict $_ $serviceScope })
+            $conflicts = @(Get-WudConflicts $serviceScope $name)
             if ($conflicts.Count) {
-                $report.Media[$name] = 'Deferred by ' + ($conflicts.TaskName -join ', ')
+                $report.Media[$name] = 'Deferred by ' + ($conflicts -join ', ')
                 Write-Report
                 continue
             }
@@ -514,8 +514,7 @@ try {
         $report.DashboardId = $DashboardId
     }
     $scopeName = Get-WudScope $target
-    $busy = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { Test-WudConflict $_ $scopeName })
-    if ($busy.Count) { throw ('Maintenance tasks active: ' + ($busy.TaskName -join ', ')) }
+    Assert-WudNoConflict $scopeName $target
     Write-Host 'PASS: package parser, internal fingerprints and protected sources.'
     & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-RegistryRetry.ps1') | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'Registry retry fixtures failed.' }

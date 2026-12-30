@@ -43,10 +43,6 @@ if ($ManagedLock.SafeFileHandle.IsClosed -or $ManagedLock.SafeFileHandle.IsInval
 }
 . (Join-Path $PSScriptRoot 'WudConflicts.ps1')
 $scopeName = Get-WudScope $Container
-$now = [datetimeoffset]::UtcNow.ToOffset([TimeSpan]::FromHours(3))
-if ($scopeName -in 'AI','Shared' -and ($now.Hour -in @(3,4,5,15,16,17) -or ($now.Hour -in @(2,14) -and $now.Minute -ge 50))) {
-    throw 'Outside the guarded trial deployment window.'
-}
 $protectedPins = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'ProtectedPins.json') -Raw | ConvertFrom-Json -AsHashtable
 foreach ($sourceName in $protectedPins.Keys) {
     if ((Get-FileHash -LiteralPath (Join-Path $maintenance $sourceName) -Algorithm SHA256).Hash -ine $protectedPins[$sourceName]) {
@@ -59,8 +55,7 @@ if ((Get-FileHash -LiteralPath (Join-Path $maintenance 'update-policy.json') -Al
 foreach ($marker in @('production-deployment-approved.json','deployment-blocked.json','manual-bridge\enabled.json')) {
     if (Test-Path -LiteralPath (Join-Path $maintenance $marker) -ErrorAction Stop) { throw "Production authorization or breaker present: $marker" }
 }
-$active = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { Test-WudConflict $_ $scopeName })
-if ($active.Count) { throw ('Maintenance tasks active: ' + ($active.TaskName -join ', ')) }
+Assert-WudNoConflict $scopeName $Container
 if ($scopeName -in 'AI','Shared' -or $Deployment) {
     $controller = @(Get-ScheduledTask -TaskName 'StartController' -TaskPath '\HomeLab\Applications\AWAC\' -ErrorAction Stop)
     if ($controller.Count -ne 1 -or $controller[0].State -ne 'Running' -or -not $controller[0].Settings.Enabled) {

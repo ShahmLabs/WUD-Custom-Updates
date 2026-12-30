@@ -15,7 +15,7 @@ function blocker(error) {
         NetworkMaintenance: 'The shared Docker network is under maintenance.',
         WudMaintenance: 'A conflicting maintenance task is running.',
         IntegrityDrift: 'WUD deployment integrity failed. Check the deployment integrity report.',
-        DeploymentWindow: 'This update is outside its allowed deployment window.',
+        UpcomingMaintenance: 'A conflicting job is due before this update can finish. See the WUD report for the job and start time.',
         UpdateInProgress: 'Another update holds the deployment lock.',
         DeploymentBreaker: 'An earlier deployment needs review.',
         ContainerChanged: 'The container changed. Refresh before trying again.',

@@ -10,38 +10,66 @@ function Get-WudScope([string]$Target) {
     }
 }
 
-function Test-WudConflict($Task, [string]$Scope) {
-    if ($Task.State -notin 'Running','Queued') { return $false }
+function Test-WudConflict($Task, [string]$Scope, [string]$Target, [switch]$Upcoming) {
+    if (!$Upcoming -and $Task.State -notin 'Running','Queued') { return $false }
     $path = $Task.TaskPath
     $name = $Task.TaskName
     if ($path -eq '\HomeLab\Media\HEVC\') {
         if ($name -eq 'ConvertNextcloudMedia') { return $Scope -in 'Nextcloud','Shared' }
         if ($name -eq 'SendNotifications') { return $false }
+        if ($name -eq 'MaintainStaging') { return $Scope -eq 'Shared' -or $Target -eq 'local-sonarr' }
         return $Scope -in 'Media','Shared'
     }
     if ($path -eq '\HomeLab\Applications\AWAC\') {
-        if ($Scope -notin 'AI','Shared') { return $false }
+        if ($Upcoming -or $Scope -notin 'AI','Shared' -or $name -eq 'MaintainWhisperSubsMonitoring') { return $false }
         if ($name -ceq 'StartController' -and $Task.State -eq 'Running') { return $false }
         return !(Test-ReviewedMobileHost $Task)
     }
-    if ($path -eq '\HomeLab\Applications\DynamicIslandStatus\' -and $name -eq 'PublishAWACStatus') {
-        return $Scope -in 'AI','Shared'
-    }
+    if ($path -eq '\HomeLab\Applications\DynamicIslandStatus\' -and $name -eq 'PublishAWACStatus') { return $false }
     if ($path -eq '\HomeLab\Docker\WUD\' -and $name -ceq 'CoordinateAutomaticUpdates' -and
         $env:WUD_V19_SCHEDULED_RUN -ceq '1' -and $Task.State -eq 'Running') { return $false }
-    return $name -match 'AWAC|HEVC|WUD.*(?:Coordinator|Recovery|Backup|Retention)|Docker Shared Network Guard|VHDX|FinalMaintenance' -or
+    return (!$Upcoming -and $name -match 'AWAC|HEVC|WUD.*(?:Coordinator|Recovery|Backup|Retention)|Docker Shared Network Guard|VHDX|FinalMaintenance') -or
         ($path + $name) -match '^\\HomeLab\\Docker\\(WUD\\(CoordinateAutomaticUpdates|CoordinateManagedUpdates|MaintainRecoveryRetention|RecoverRegistry|MaintainDatabaseBackups|BackupDatabase)|Maintenance\\(CompactVirtualDisk|MaintainStorage)|Networking\\MaintainSharedNetwork)$'
+}
+
+function Get-WudConflicts([string]$Scope, [string]$Target) {
+    # Match the existing 30-minute AI trial and 15-minute per-service authorization.
+    $now = Get-Date
+    $minutes = if ($Scope -in 'AI','Shared') { 30 } else { 15 }
+    $until = $now.AddMinutes($minutes)
+    foreach ($task in Get-ScheduledTask -ErrorAction Stop) {
+        if (Test-WudConflict $task $Scope $Target) {
+            $task.TaskName
+            continue
+        }
+        # Only actual maintenance has a predictable start. Polling and resident
+        # supervisor triggers do not reserve their entire recurrence interval.
+        if ($task.State -ne 'Ready' -or !(Test-WudConflict $task $Scope $Target -Upcoming)) { continue }
+        $next = (Get-ScheduledTaskInfo -InputObject $task -ErrorAction Stop).NextRunTime
+        if ($next -and $next -ge $now -and $next -le $until) {
+            '{0} scheduled {1:yyyy-MM-dd HH:mm:ss}' -f $task.TaskName, $next
+        }
+    }
+}
+
+function Assert-WudNoConflict([string]$Scope, [string]$Target) {
+    $conflicts = @(Get-WudConflicts $Scope $Target)
+    if (!$conflicts.Count) { return }
+    $active = @($conflicts | Where-Object { $_ -notmatch ' scheduled ' })
+    if ($active.Count) { throw ('Maintenance tasks active: ' + ($active -join ', ')) }
+    throw ('Upcoming maintenance: ' + ($conflicts -join ', '))
 }
 
 # Only fixed, public reason codes cross the dashboard bridge. Full details stay in the local report.
 $WudBlockCodes = @{
     31='CoordinateEncoding'; 32='CleanTorrents'; 33='ConvertNextcloudMedia'; 34='MediaMaintenance'
     35='AIWorkload'; 36='StorageMaintenance'; 37='NetworkMaintenance'; 38='WudMaintenance'
-    39='IntegrityDrift'; 40='DeploymentWindow'; 41='UpdateInProgress'; 42='DeploymentBreaker'
+    39='IntegrityDrift'; 40='UpcomingMaintenance'; 41='UpdateInProgress'; 42='DeploymentBreaker'
     43='ContainerChanged'; 44='ExpiredRequest'; 45='ContainerUnhealthy'; 46='RegistryRecovery'
 }
 function Get-WudBlockExit([string]$Message) {
     switch -Regex ($Message) {
+        '^Upcoming maintenance:' { return 40 }
         '^Maintenance tasks active: .*CoordinateEncoding' { return 31 }
         '^Maintenance tasks active: .*CleanTorrents' { return 32 }
         '^Maintenance tasks active: .*ConvertNextcloudMedia' { return 33 }
@@ -52,7 +80,6 @@ function Get-WudBlockExit([string]$Message) {
         '^Maintenance tasks active: .*RecoverRegistry' { return 46 }
         '^Maintenance tasks active:' { return 38 }
         '^Deployment integrity guard rejected|fingerprint drift|^Protected .*drift|^V15 runtime' { return 39 }
-        '^Outside the guarded trial' { return 40 }
         '^Update lock busy' { return 41 }
         '^Production authorization or breaker' { return 42 }
         '^Container changed|^Dashboard target changed' { return 43 }
