@@ -93,6 +93,8 @@ if($SelfTest){
  return
 }
 # Disabled bridge still returns an explicit rejection to a signed request.
+# The automatic runner holds this lock during deployment. An empty queue needs no lock.
+if (!(Get-ChildItem -LiteralPath (Join-Path $BridgeRoot 'requests') -File -Filter '*.json' | Select-Object -First 1)) { return }
 $lock=[IO.File]::Open((Join-Path $BridgeRoot 'worker.lock'),'OpenOrCreate','ReadWrite','None')
 try{
  $key=[Convert]::FromHexString((Get-Content -LiteralPath (Join-Path $BridgeRoot 'key\secret') -Raw).Trim());if($key.Length -ne 32){throw 'Invalid key length'}
