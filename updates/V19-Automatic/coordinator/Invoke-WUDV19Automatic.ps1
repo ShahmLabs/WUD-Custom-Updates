@@ -61,6 +61,8 @@ $report = [ordered]@{
 }
 $heldLocks = [Collections.Generic.List[IO.FileStream]]::new()
 $trialStarted = $false
+$target = if ($ScheduledRun) { 'open-webui' } else { '' }
+. (Join-Path $PSScriptRoot 'WudConflicts.ps1')
 $protectedPins = $null
 function Get-Sha256([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
 function Write-Report {
@@ -78,7 +80,9 @@ function Open-TransactionLock([string]$Path) {
     while ($true) {
         try { return [IO.File]::Open($Path,'OpenOrCreate','ReadWrite','None') }
         catch [IO.IOException] {
-            if (($_.Exception.HResult -band 0xffff) -notin @(32,33) -or $clock.Elapsed.TotalSeconds -ge 30) { throw }
+            if (($_.Exception.HResult -band 0xffff) -notin @(32,33)) { throw }
+            if (Get-Variable DashboardId -ValueOnly -ErrorAction SilentlyContinue) { throw 'Update lock busy' }
+            if ($clock.Elapsed.TotalSeconds -ge 30) { throw }
             Start-Sleep -Milliseconds 250
         }
     }
@@ -167,7 +171,7 @@ function Assert-Policy {
 }
 function New-GuardedTrialSources([string]$PolicySHA256) {
     New-Item -ItemType Directory -Path $stageRoot | Out-Null
-    foreach ($fileName in @('ProtectedPins.json','Assert-AwacIdle.py','Assert-WUDV16Readiness.ps1','V18Contract.ps1','V18Inputs.json','V19Baseline.json')) {
+    foreach ($fileName in @('ProtectedPins.json','Assert-AwacIdle.py','Assert-WUDV16Readiness.ps1','WudConflicts.ps1','V18Contract.ps1','V18Inputs.json','V19Baseline.json')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $fileName) -Destination (Join-Path $stageRoot $fileName)
     }
     $coordinatorText = [IO.File]::ReadAllText((Join-Path $maintenance 'Invoke-WUD-ProductionCoordinator.ps1'),$utf8)
@@ -380,7 +384,7 @@ $safeTargets=@{
     $gate = @'
  if ('__LIVE__' -and $old.Id -cne '__LIVE__') {throw 'Dashboard target changed'}
  if ($approvalHash -cne '__HASH__' -or $approval.ManualCandidates.Count -ne 1 -or $approval.ManualCandidates[0].Container -cne $Container -or $approval.ManualCandidates[0].CandidateImage -cne $CandidateImage -or $expiry -le [datetimeoffset]::UtcNow) {throw 'Expired or mismatched media candidate'}
- & (Join-Path $PSScriptRoot 'Assert-WUDV16Readiness.ps1') -ManagedLock $lock -ExpectedPolicySHA256 '__POLICY__'
+ & (Join-Path $PSScriptRoot 'Assert-WUDV16Readiness.ps1') -ManagedLock $lock -ExpectedPolicySHA256 '__POLICY__' -Container $Container
  $idle = Join-Path $root 'Assert-MediaWorkloadIdle.ps1'
  if ((Get-FileHash $idle).Hash -cne 'D169B6024EF7722D817BD604361A93836991B5DAD85D54EB979273C3FC317076') {throw 'Workload check changed'}
  & $idle -Service $Container
@@ -417,11 +421,21 @@ $safeTargets=@{
         $expectedImage = $repo+'@'+$row[0].RemoteDigest
         $live = Get-ContainerInfo $name
         if ($live.Image -ceq $row[0].RemoteDigest) { $report.Media[$name]='Current'; continue }
+        # The scheduled batch can contain independent library and media updates.
+        if (!$DashboardId) {
+            $serviceScope = Get-WudScope $name
+            $conflicts = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { Test-WudConflict $_ $serviceScope })
+            if ($conflicts.Count) {
+                $report.Media[$name] = 'Deferred by ' + ($conflicts.TaskName -join ', ')
+                Write-Report
+                continue
+            }
+        }
         Invoke-V19ImmutablePull $expectedImage
         if ($special) {
             $guard = Open-TransactionLock (Join-Path $maintenance 'managed-update.lock')
             try {
-                & "$PSScriptRoot\Assert-WUDV16Readiness.ps1" -ManagedLock $guard -ExpectedPolicySHA256 $policyHash
+                & "$PSScriptRoot\Assert-WUDV16Readiness.ps1" -ManagedLock $guard -ExpectedPolicySHA256 $policyHash -Container $name
                 # AWAC takes the same lock inside its authenticated mode and update commands.
                 if ($name -ceq 'ollama') { $guard.Dispose() }
                 $python = 'C:\Program Files\HomeLab\AWAC\Runtime\Scripts\python.exe'
@@ -465,7 +479,7 @@ function Get-TrialAttempts([string]$ApprovalSHA256) {
     }
 }
 try {
-    $runnerLock = [IO.File]::Open((Join-Path $maintenance 'v19-automatic-runner.lock'),'OpenOrCreate','ReadWrite','None')
+    $runnerLock = Open-TransactionLock (Join-Path $maintenance 'v19-automatic-runner.lock')
     if ($Apply -and -not $ConfirmNoConcurrentMaintenance) { throw 'Explicit maintenance coordination confirmation is required for the supervised trial.' }
     $packagePins = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PackageHashes.json') -Raw | ConvertFrom-Json -AsHashtable
     foreach ($fileName in $packagePins.Keys) { if ((Get-Sha256 (Join-Path $PSScriptRoot $fileName)) -cne $packagePins[$fileName]) { throw "Package fingerprint drift: $fileName" } }
@@ -481,28 +495,17 @@ try {
         $rules = Get-Content "$PSScriptRoot\Manual.json" -Raw | ConvertFrom-Json -AsHashtable
         foreach ($entry in $rules.Keys) { $allowed[$entry] = $rules[$entry].repo }
         $dashboardRequest = Read-DashboardRequest $allowed
+        $target = $dashboardRequest.container
+        $report.DashboardId = $DashboardId
     }
+    $scopeName = Get-WudScope $target
+    $busy = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { Test-WudConflict $_ $scopeName })
+    if ($busy.Count) { throw ('Maintenance tasks active: ' + ($busy.TaskName -join ', ')) }
     Write-Host 'PASS: package parser, internal fingerprints and protected sources.'
     & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-RegistryRetry.ps1') | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'Registry retry fixtures failed.' }
     & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-ImmutablePull.ps1') | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'Immutable pull fixtures failed.' }
-    # Wait outside transaction locks; the original strict gate is still checked under locks.
-    $waitClock = [Diagnostics.Stopwatch]::StartNew()
-    try {
-        while ($true) {
-            $busy = @(Get-ScheduledTask -ErrorAction Stop | Where-Object {
-                $_.State -in @('Running','Queued') -and
-                -not (Test-ReviewedMobileHost $_) -and ($_.TaskName -match 'AWAC|HEVC|WUD.*(?:Coordinator|Recovery|Backup|Retention)|Docker Shared Network Guard|VHDX|FinalMaintenance' -or ($_.TaskPath + $_.TaskName) -match '^\\HomeLab\\(Applications\\AWAC\\|Media\\HEVC\\|Applications\\DynamicIslandStatus\\PublishAWACStatus$|Docker\\(WUD\\(CoordinateAutomaticUpdates|CoordinateManagedUpdates|MaintainRecoveryRetention|RecoverRegistry|MaintainDatabaseBackups|BackupDatabase)|Maintenance\\(CompactVirtualDisk|MaintainStorage)|Networking\\MaintainSharedNetwork)$)') -and
-                -not ($_.TaskName -ceq 'StartController' -and $_.TaskPath -ceq '\HomeLab\Applications\AWAC\' -and $_.State -eq 'Running') -and
-    -not ($env:WUD_V19_SCHEDULED_RUN -ceq '1' -and $_.TaskName -ceq 'CoordinateAutomaticUpdates' -and $_.TaskPath -ceq '\HomeLab\Docker\WUD\' -and $_.State -eq 'Running')
-            })
-            if (-not $busy.Count) { break }
-            if ($waitClock.Elapsed.TotalMinutes -ge 5) { throw ('Maintenance wait expired: '+($busy.TaskName -join ', ')) }
-            Write-Progress -Activity 'WUD maintenance readiness' -Status ($busy.TaskName -join ', ') -PercentComplete -1
-            Start-Sleep -Seconds 2
-        }
-    } finally { Write-Progress -Activity 'WUD maintenance readiness' -Completed }
     foreach ($lockPath in @((Join-Path $composeRoot 'State\Registry-Recovery\recovery.lock'),(Join-Path $maintenance 'manual-bridge\worker.lock'),(Join-Path $maintenance 'coordinator.lock'),(Join-Path $maintenance 'managed-update.lock'))) { $heldLocks.Add((Open-TransactionLock $lockPath)) }
     Assert-Context
     Assert-Integrity
@@ -511,12 +514,16 @@ try {
     $baseline = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'V19Baseline.json') -Raw | ConvertFrom-Json -AsHashtable
     if ($policyHash -cne $baseline.PolicySHA256) { throw 'V19 approved policy fingerprint changed.' }
     Assert-Policy
-    Assert-V18CanonicalInputs
-    Assert-V18LiveContract (Get-ContainerInfo 'open-webui')
-    & (Join-Path $PSScriptRoot 'Assert-WUDV16Readiness.ps1') -ManagedLock $heldLocks[3] -ExpectedPolicySHA256 $policyHash
+    if ($scopeName -in 'AI','Shared') {
+        Assert-V18CanonicalInputs
+        Assert-V18LiveContract (Get-ContainerInfo 'open-webui')
+    }
+    & (Join-Path $PSScriptRoot 'Assert-WUDV16Readiness.ps1') -ManagedLock $heldLocks[3] -ExpectedPolicySHA256 $policyHash -Container $target
     $report.PolicySHA256 = $policyHash
-    $report.BeforeOpenWebUI = Get-OpenWebUISummary
-    $otherBefore = @(Get-UnrelatedIdentities)
+    if (!$DashboardId) {
+        $report.BeforeOpenWebUI = Get-OpenWebUISummary
+        $otherBefore = @(Get-UnrelatedIdentities)
+    }
     New-GuardedTrialSources $policyHash
     if (-not $Apply) {
         $report.Status='PreflightPassed'
@@ -524,7 +531,6 @@ try {
         return
     }
     if ($DashboardId) {
-        $report.DashboardId=$DashboardId
         Close-TransactionLocks
         $trialStarted=$true
         Invoke-MediaUpdates
@@ -578,6 +584,13 @@ try {
 } catch {
     $report.Status=if ($trialStarted) {'TrialFailedOrWithheld'} else {'PreflightBlocked'}
     $report.Error=$_.Exception.Message
+    if ($DashboardId) {
+        $code = Get-WudBlockExit $report.Error
+        if ($WudBlockCodes.ContainsKey($code)) {
+            $report.Blocker = $WudBlockCodes[$code]
+            exit $code
+        }
+    }
     throw
 } finally {
     Close-TransactionLocks

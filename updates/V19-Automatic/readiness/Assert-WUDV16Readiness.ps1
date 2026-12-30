@@ -41,8 +41,10 @@ $lockPath = Join-Path $maintenance 'managed-update.lock'
 if ($ManagedLock.SafeFileHandle.IsClosed -or $ManagedLock.SafeFileHandle.IsInvalid -or -not $ManagedLock.CanRead -or -not $ManagedLock.CanWrite -or $ManagedLock.Name -ine $lockPath) {
     throw 'The actual shared managed-update lock must be held.'
 }
+. (Join-Path $PSScriptRoot 'WudConflicts.ps1')
+$scopeName = Get-WudScope $Container
 $now = [datetimeoffset]::UtcNow.ToOffset([TimeSpan]::FromHours(3))
-if ($now.Hour -in @(3,4,5,15,16,17) -or ($now.Hour -in @(2,14) -and $now.Minute -ge 50)) {
+if ($scopeName -in 'AI','Shared' -and ($now.Hour -in @(3,4,5,15,16,17) -or ($now.Hour -in @(2,14) -and $now.Minute -ge 50))) {
     throw 'Outside the guarded trial deployment window.'
 }
 $protectedPins = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'ProtectedPins.json') -Raw | ConvertFrom-Json -AsHashtable
@@ -57,28 +59,20 @@ if ((Get-FileHash -LiteralPath (Join-Path $maintenance 'update-policy.json') -Al
 foreach ($marker in @('production-deployment-approved.json','deployment-blocked.json','manual-bridge\enabled.json')) {
     if (Test-Path -LiteralPath (Join-Path $maintenance $marker) -ErrorAction Stop) { throw "Production authorization or breaker present: $marker" }
 }
-$waitClock = [Diagnostics.Stopwatch]::StartNew()
-while ($true) {
-$controller = @(Get-ScheduledTask -TaskName 'StartController' -TaskPath '\HomeLab\Applications\AWAC\' -ErrorAction Stop)
-if ($controller.Count -ne 1 -or $controller[0].State -ne 'Running' -or -not $controller[0].Settings.Enabled) {
-    throw 'AWAC 104 persistent controller is not running.'
-}
-$active = @(Get-ScheduledTask -ErrorAction Stop | Where-Object {
-    $_.State -in @('Running','Queued') -and
-    -not (Test-ReviewedMobileHost $_) -and ($_.TaskName -match 'AWAC|HEVC|WUD.*(?:Coordinator|Recovery|Backup|Retention)|Docker Shared Network Guard|VHDX|FinalMaintenance' -or ($_.TaskPath + $_.TaskName) -match '^\\HomeLab\\(Applications\\AWAC\\|Media\\HEVC\\|Applications\\DynamicIslandStatus\\PublishAWACStatus$|Docker\\(WUD\\(CoordinateAutomaticUpdates|CoordinateManagedUpdates|MaintainRecoveryRetention|RecoverRegistry|MaintainDatabaseBackups|BackupDatabase)|Maintenance\\(CompactVirtualDisk|MaintainStorage)|Networking\\MaintainSharedNetwork)$)') -and
-    -not ($_.TaskName -ceq 'StartController' -and $_.TaskPath -ceq '\HomeLab\Applications\AWAC\' -and $_.State -eq 'Running') -and
-    -not ($env:WUD_V19_SCHEDULED_RUN -ceq '1' -and $_.TaskName -ceq 'CoordinateAutomaticUpdates' -and $_.TaskPath -ceq '\HomeLab\Docker\WUD\' -and $_.State -eq 'Running')
-})
-    if (!$active.Count -or $waitClock.Elapsed.TotalSeconds -ge 45) { break }
-    Start-Sleep -Seconds 2
-}
+$active = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { Test-WudConflict $_ $scopeName })
 if ($active.Count) { throw ('Maintenance tasks active: ' + ($active.TaskName -join ', ')) }
-# The reviewed V15 guard verifies both drain markers, terminal AWAC ownership,
-# runtime pins, reservation database, pending updates, and live named-pipe status.
-$awacPython = 'C:\Program Files\HomeLab\AWAC\Runtime\Scripts\python.exe'
-if ((Get-FileHash -LiteralPath $awacPython -Algorithm SHA256).Hash -cne '4E67D9E9A3673AA7B6219F1280D5EC3F1B6C0D5BD98EA8688C72D0CB7582D664') { throw 'AWAC Python fingerprint drift.' }
-& $awacPython -I -B (Join-Path $PSScriptRoot 'Assert-AwacIdle.py') | Out-Host
-if ($LASTEXITCODE -ne 0) { throw 'AWAC readiness not established.' }
+if ($scopeName -in 'AI','Shared' -or $Deployment) {
+    $controller = @(Get-ScheduledTask -TaskName 'StartController' -TaskPath '\HomeLab\Applications\AWAC\' -ErrorAction Stop)
+    if ($controller.Count -ne 1 -or $controller[0].State -ne 'Running' -or -not $controller[0].Settings.Enabled) {
+        throw 'AWAC 104 persistent controller is not running.'
+    }
+    # The reviewed V15 guard verifies both drain markers, terminal AWAC ownership,
+    # runtime pins, reservation database, pending updates, and live named-pipe status.
+    $awacPython = 'C:\Program Files\HomeLab\AWAC\Runtime\Scripts\python.exe'
+    if ((Get-FileHash -LiteralPath $awacPython -Algorithm SHA256).Hash -cne '4E67D9E9A3673AA7B6219F1280D5EC3F1B6C0D5BD98EA8688C72D0CB7582D664') { throw 'AWAC Python fingerprint drift.' }
+    & $awacPython -I -B (Join-Path $PSScriptRoot 'Assert-AwacIdle.py') | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'AWAC readiness not established.' }
+}
 if ($Deployment) {
     if ($Container -cne 'open-webui' -or -not $Automatic) { throw 'Only the Open WebUI automatic authorization route is permitted.' }
     $scope = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'TrialScope.json') -Raw | ConvertFrom-Json -AsHashtable -DateKind String
