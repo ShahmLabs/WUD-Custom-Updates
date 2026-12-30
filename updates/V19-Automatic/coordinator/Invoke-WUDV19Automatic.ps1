@@ -197,7 +197,22 @@ if($proc.ExitCode -ne 0){
     $coordinatorGuard = @'
 $ErrorActionPreference='Stop'
 if ($Action -cne 'Scheduled') { throw 'Only the supervised Scheduled trial is permitted.' }
+$scanStarted = [datetime]::UtcNow
 '@
+    # A planned WhisperSubs hold can finish a no-update scan, never authorize deployment.
+    $reconcile = @'
+try {
+    & (Join-Path $root 'Invoke-WUD-Reconciliation.ps1') -CoordinatorOwnsLock
+} catch {
+    . (Join-Path $PSScriptRoot 'WudConflicts.ps1')
+    if (!(Test-WhisperStandby $root $scanStarted $_.Exception.Message)) { throw }
+    $plan = @(GetPlan)
+    if (!(Test-CurrentWebUI $plan)) { throw }
+    Write-Host 'Open WebUI is current. Verified WhisperSubs standby. No deployment.'
+    return
+}
+'@
+    $coordinatorText = Replace-Exact $coordinatorText '& (Join-Path $root ''Invoke-WUD-Reconciliation.ps1'') -CoordinatorOwnsLock' $reconcile 1
     $dispatcherGuard = @'
 $ErrorActionPreference='Stop'
 if ($Action -notin @('Scan','Preflight','Deploy') -or ($Action -ne 'Scan' -and $Container -cne 'open-webui')) { throw 'Only Open WebUI trial operations are permitted.' }

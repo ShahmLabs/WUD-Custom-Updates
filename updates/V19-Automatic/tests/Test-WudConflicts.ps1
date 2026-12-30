@@ -37,4 +37,13 @@ foreach ($case in @(
     if ($WudBlockCodes[$code] -cne $case[1]) { throw 'Dashboard reason mismatch' }
 }
 if ((Get-WudBlockExit 'Unverified outcome') -ne 1) { throw 'Unknown errors must remain unverified' }
-'PASS: conflict scope, queued tasks, shared locks and public reason codes'
+$current = [pscustomobject]@{Container='open-webui'; Health='healthy'; Status='UpstreamUnchanged'; Candidate=$null}
+if (!(Test-CurrentWebUI @($current))) { throw 'Current WebUI not recognized' }
+if ((Test-CurrentWebUI @()) -or (Test-CurrentWebUI @($current,$current))) { throw 'Ambiguous inventory accepted' }
+foreach ($changed in @(@('Health','unhealthy'),@('Status','CheckFailed'),@('Candidate','pending'),@('Container','other'))) {
+    $row = $current.PSObject.Copy()
+    $row.($changed[0]) = $changed[1]
+    if (Test-CurrentWebUI @($row)) { throw "Standby hid a changed $($changed[0])" }
+}
+if (Test-WhisperStandby $PSScriptRoot ([datetime]::UtcNow) 'Dispatcher failed') { throw 'Unrelated failure accepted' }
+'PASS: conflict scope, shared locks, public reason codes and standby rules'
