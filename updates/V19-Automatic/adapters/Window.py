@@ -17,7 +17,6 @@ ExitCodes: Zero on success. Failures raise an exception or return a nonzero stat
 SideEffects: Creates or closes a scoped maintenance window.
 Recovery: Verify the recorded window ID and expiry in Kuma.
 """
-import hashlib
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -28,51 +27,86 @@ root = Path(r'C:\Program Files\HomeLab\AWAC\Controller')
 sys.path.insert(0, str(root))
 from monitoring_production import read_protected
 
-source = (root / 'state/whispersubs-monitor-v15/KumaRPC.js').read_bytes()
-if hashlib.sha256(source).hexdigest() != '361bc4634bdf36d3cf17cbc69394716a859feec3b50fbb38855db65512cc1e81':
-    raise RuntimeError('Kuma client changed')
-auth = read_protected(root / 'state/credentials.dpapi')['kuma']
+# The package pins this client with Window.py. One login serves the entire
+# operation. Scope checks still precede every activation or pause.
+CLIENT = r"""
+const { io } = require('/app/node_modules/socket.io-client');
+const socket = io('http://127.0.0.1:4301', {
+    autoConnect: false, reconnection: false, timeout: 5000
+});
+async function rpc(event, ...args) {
+    const login = event === 'login' || event === 'loginByToken';
+    const result = await socket.timeout(login ? 25000 : 8000).emitWithAck(event, ...args);
+    if (result?.ok !== true) throw Error(event);
+    return result;
+}
 
+async function main() {
+    const { auth, title, ids, mid, dates } = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+    await new Promise((resolve, reject) => {
+        socket.once('connect', resolve);
+        socket.once('connect_error', reject);
+        socket.connect();
+    });
+    if (typeof auth.username === 'string') {
+        await rpc('login', { username: auth.username, password: auth.password });
+    } else {
+        await rpc('loginByToken', auth.token);
+    }
 
-def rpc(event, *args):
-    payload = json.dumps(dict(auth=auth, event=event, args=args))
-    result = subprocess.run(['docker.exe', '--context', 'desktop-linux', 'exec', '-i',
-                             'local-uptime-kuma', 'node', '-e', source.decode()],
-                            input=payload, text=True, capture_output=True, timeout=25, check=True)
-    return json.loads(result.stdout)
+    async function verify(id) {
+        const { maintenance } = await rpc('getMaintenance', id);
+        const { monitors } = await rpc('getMonitorMaintenance', id);
+        const { statusPages } = await rpc('getMaintenanceStatusPage', id);
+        const actual = monitors.map(m => m.id).sort((a, b) => a - b);
+        if (maintenance.title !== title || maintenance.strategy !== 'single' ||
+            actual.length !== ids.length || actual.some((v, i) => v !== ids[i]) ||
+            statusPages.length !== 0) throw Error('Unexpected maintenance scope');
+    }
 
-
-def check_scope():
-    row = rpc('getMaintenance', mid)['maintenance']
-    monitors = rpc('getMonitorMaintenance', mid)['monitors']
-    if (row['title'] != title or row['strategy'] != 'single' or
-            sorted(m['id'] for m in monitors) != sorted(ids) or
-            rpc('getMaintenanceStatusPage', mid)['statusPages']):
-        raise RuntimeError('Unexpected maintenance scope')
-    return row
-
+    if (mid) {
+        await verify(mid);
+        await rpc('pauseMaintenance', mid);
+        if ((await rpc('getMaintenance', mid)).maintenance.active) throw Error('Still active');
+        return;
+    }
+    const { maintenanceID: id } = await rpc('addMaintenance', {
+        title, description: 'Verified WUD deployment', strategy: 'single', active: false,
+        dateRange: dates, timeRange: [], timezoneOption: 'UTC'
+    });
+    if (!Number.isSafeInteger(id) || id <= 0) throw Error('Invalid maintenance ID');
+    await rpc('addMonitorMaintenance', id, ids.map(id => ({ id })));
+    await verify(id);
+    try {
+        await rpc('resumeMaintenance', id);
+        if ((await rpc('getMaintenance', id)).maintenance.status !== 'under-maintenance') {
+            throw Error('Maintenance did not start');
+        }
+    } catch (err) {
+        await rpc('pauseMaintenance', id);
+        throw err;
+    }
+    process.stdout.write(String(id));
+}
+main().catch(() => { process.exitCode = 1; }).finally(() => socket.disconnect());
+"""
 
 name = sys.argv[1]
 title = 'WUD update - ' + name
 policy = Path(sys.argv[3]) if len(sys.argv) == 4 else Path(__file__).with_name('media-kuma.json')
 ids = json.loads(policy.read_text())[name]['Monitors']
 mid = int(sys.argv[2])
-if mid:
-    check_scope()
-    rpc('pauseMaintenance', mid)
-    if rpc('getMaintenance', mid)['maintenance']['active']:
-        raise RuntimeError('Kuma window still active')
-else:
-    now = datetime.now(timezone.utc)
-    seconds = 1800 if len(sys.argv) == 4 else 600
-    dates = [(now + timedelta(seconds=s)).strftime('%Y-%m-%d %H:%M:%S') for s in (-15, seconds)]
-    mid = rpc('addMaintenance', dict(title=title, description='Verified WUD deployment',
-              strategy='single', active=False, dateRange=dates, timeRange=[],
-              timezoneOption='UTC'))['maintenanceID']
-    rpc('addMonitorMaintenance', mid, [{'id': i} for i in ids])
-    check_scope()
-    rpc('resumeMaintenance', mid)
-    if rpc('getMaintenance', mid)['maintenance']['status'] != 'under-maintenance':
-        rpc('pauseMaintenance', mid)
-        raise RuntimeError('Kuma window not active')
-    print(mid)
+if not ids or len(set(ids)) != len(ids) or any(type(i) is not int or i <= 0 for i in ids):
+    raise ValueError('Invalid Kuma monitor mapping')
+now = datetime.now(timezone.utc)
+seconds = 1800 if len(sys.argv) == 4 else 600
+dates = [(now + timedelta(seconds=s)).strftime('%Y-%m-%d %H:%M:%S') for s in (-15, seconds)]
+auth = read_protected(root / 'state/credentials.dpapi')['kuma']
+payload = dict(auth=auth, title=title, ids=sorted(ids), mid=mid, dates=dates)
+result = subprocess.run(['docker.exe', '--context', 'desktop-linux', 'exec', '-i',
+                         'local-uptime-kuma', 'node', '-e', CLIENT],
+                        input=json.dumps(payload), text=True, capture_output=True, timeout=110)
+if result.returncode:
+    raise RuntimeError('Kuma scoped maintenance operation failed')
+if not mid:
+    print(int(result.stdout))
