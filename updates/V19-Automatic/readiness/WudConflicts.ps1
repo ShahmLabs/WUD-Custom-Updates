@@ -1,3 +1,40 @@
+# One reviewed AWAC release for the scheduled, dashboard and deployment checks.
+function Get-ReviewedAwacPins {
+    @{
+        'Mobile\awac-mobile-host.exe' = '4BF28CA1BC85B31EB0A7D3FE93918D356A82C720AEC498A6FE1AF8872DA89A96'
+        'Desktop\Client\bridge.py' = 'E9B6301A3A1A14122A54ED0EFDE994F4E0A8FC8E9CFD12F44850532A56FF3844'
+        'Desktop\Client\win_pipe.py' = '1A25C832A67CDE85A3BDB695281FB437BEFFA108569C9FEC7978F18DE94630E7'
+        'Controller\Start-AWACController.ps1' = '8C67E809359BCCFF70428BEE0774EC0F98CD070A09A492188DD7EE98CC67A495'
+        'Controller\state\production_host_hlv.py' = 'F3155EA119E46F1174C9E6DCF13CBCA38AB64CFFF5B95C051A3F5E4C49223D16'
+        'Controller\state\native-residency\code-direct-27b-v1\residency_runtime.py' = '21834281EB44F0EEC1871C481037D1452FF996B52753041A3CCAF2869BC1EBDF'
+        'Controller\state\native-residency\code-direct-27b-v1\residency_requests.py' = 'CF8F62C71F6E8E4FFCD19FD459F2AA966EB78AB6B4F1340187A0290F35EDC80B'
+    }
+}
+
+function Test-ReviewedMobileHost($task) {
+    if ($task.TaskName -cne 'StartMobileHost' -or $task.TaskPath -cne '\HomeLab\Applications\AWAC\' -or $task.State -ne 'Running') { return $false }
+    $base = 'C:\Program Files\HomeLab\AWAC'
+    $exe = "$base\Mobile\awac-mobile-host.exe"
+    if (@($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -ine $exe -or
+        $task.Actions[0].Arguments -or $task.Actions[0].WorkingDirectory -ine "$base\Mobile" -or
+        $task.Settings.MultipleInstances -ne 'IgnoreNew' -or $task.Settings.ExecutionTimeLimit -ne 'PT0S') { return $false }
+    $running = @(Get-Process -Name awac-mobile-host -ErrorAction SilentlyContinue)
+    if ($running.Count -ne 1 -or $running[0].Path -ine $exe) { return $false }
+    $controller = Get-ScheduledTask -TaskPath '\HomeLab\Applications\AWAC\' -TaskName 'StartController' -ErrorAction Stop
+    if ($controller.State -ne 'Running' -or @($controller.Actions).Count -ne 1 -or
+        $controller.Actions[0].Execute -ine 'C:\Program Files\PowerShell\7\pwsh.exe' -or
+        $controller.Actions[0].Arguments -cne '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Program Files\HomeLab\AWAC\Controller\Start-AWACController.ps1"') { return $false }
+    $pins = Get-ReviewedAwacPins
+    foreach ($name in $pins.Keys) {
+        if ((Get-FileHash -LiteralPath "$base\$name" -ErrorAction Stop).Hash -cnotin @($pins[$name])) { return $false }
+    }
+    return $true
+}
+
+function Test-AiRelease {
+    (Get-FileHash 'C:\Program Files\HomeLab\AWAC\Controller\Start-AWACController.ps1').Hash -ceq (Get-ReviewedAwacPins)['Controller\Start-AWACController.ps1']
+}
+
 # Known services share transaction locks but do not all consume the same resources.
 function Get-WudScope([string]$Target) {
     switch -CaseSensitive ($Target) {

@@ -4,6 +4,23 @@ Set-StrictMode -Version Latest
 $file = Join-Path $PSScriptRoot 'WudConflicts.ps1'
 if (!(Test-Path $file)) { $file = Join-Path $PSScriptRoot '..\readiness\WudConflicts.ps1' }
 . $file
+# The automatic and dashboard entry points must use the same reviewed launcher.
+& {
+    $review = Get-ReviewedAwacPins
+    $launcher = 'Controller\Start-AWACController.ps1'
+    foreach ($name in $launcher,'Mobile\awac-mobile-host.exe','Desktop\Client\bridge.py','Desktop\Client\win_pipe.py',
+        'Controller\state\production_host_hlv.py') {
+        if ($review[$name] -cnotmatch '^[0-9A-F]{64}$') { throw "AWAC dependency missing: $name" }
+    }
+    function Get-FileHash($Path) {
+        if ($Path -cne "C:\Program Files\HomeLab\AWAC\$launcher") { throw 'Unexpected launcher path' }
+        @{Hash=$actual}
+    }
+    $actual = $review[$launcher]
+    if (!(Test-AiRelease)) { throw 'Reviewed controller refused' }
+    $actual = '0' * 64
+    if (Test-AiRelease) { throw 'Unknown controller accepted' }
+}
 function Test-ReviewedMobileHost { return $false }
 function Assert-Conflict($container, $taskPath, $name, $expected, $state='Running') {
     $task = [pscustomobject]@{TaskName=$name; TaskPath=$taskPath; State=$state}

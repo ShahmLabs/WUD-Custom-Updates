@@ -1,5 +1,9 @@
 #requires -Version 7.5
-param([string]$Runner = (Join-Path $PSScriptRoot '..\coordinator\Invoke-WUDV19Automatic.ps1'))
+param([string]$Runner)
+if (!$Runner) {
+    $Runner = Join-Path $PSScriptRoot 'Invoke-WUDV19Automatic.ps1'
+    if (!(Test-Path -LiteralPath $Runner)) { $Runner = Join-Path $PSScriptRoot '..\coordinator\Invoke-WUDV19Automatic.ps1' }
+}
 $ErrorActionPreference = 'Stop'
 # Load only the transforms. Running the full entry point would contact production.
 $errors = $null

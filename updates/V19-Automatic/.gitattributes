@@ -1,0 +1,4 @@
+# Keep the paired WUD package byte-identical in Windows checkouts.
+coordinator/Invoke-WUDV19Automatic.ps1 text eol=lf
+readiness/Assert-WUDV16Readiness.ps1 text eol=lf
+readiness/WudConflicts.ps1 text eol=lf

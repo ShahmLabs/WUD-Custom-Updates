@@ -10,32 +10,6 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-function Test-ReviewedMobileHost($task) {
-    if ($task.TaskName -cne 'StartMobileHost' -or $task.TaskPath -cne '\HomeLab\Applications\AWAC\' -or $task.State -ne 'Running') { return $false }
-    $base = 'C:\Program Files\HomeLab\AWAC'
-    $exe = "$base\Mobile\awac-mobile-host.exe"
-    if (@($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -ine $exe -or
-        $task.Actions[0].Arguments -or $task.Actions[0].WorkingDirectory -ine "$base\Mobile" -or
-        $task.Settings.MultipleInstances -ne 'IgnoreNew' -or $task.Settings.ExecutionTimeLimit -ne 'PT0S') { return $false }
-    $running = @(Get-Process -Name awac-mobile-host -ErrorAction SilentlyContinue)
-    if ($running.Count -ne 1 -or $running[0].Path -ine $exe) { return $false }
-    $controller = Get-ScheduledTask -TaskPath '\HomeLab\Applications\AWAC\' -TaskName 'StartController' -ErrorAction Stop
-    if ($controller.State -ne 'Running' -or @($controller.Actions).Count -ne 1 -or
-        $controller.Actions[0].Execute -ine 'C:\Program Files\PowerShell\7\pwsh.exe' -or
-        $controller.Actions[0].Arguments -cne '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Program Files\HomeLab\AWAC\Controller\Start-AWACController.ps1"') { return $false }
-    $pins = @{
-        'Mobile\awac-mobile-host.exe' = '860F29048F5C41C32F9A512F1896F0A6BE1B85E582FA989BA24BB53E1F21D98E'
-        'Mobile\bridge.py' = 'C19B4DD1C04EC95A4AF078E9C2F45B4583055F480F347954022A0772076D55E7'
-        'Controller\Start-AWACController.ps1' = '28EA4040902B17314D1BE5EFE06F1B7FACBC202114B004FFA72FA4F28AD01117'
-        'Controller\state\production_host_memory.py' = '7FAC6DA60BA35E4930183AE2F8535BE59C30AD48E9F51114F3680522C7B2F6C7'
-        'Controller\state\native-residency\code-direct-27b-v1\residency_runtime.py' = '21834281EB44F0EEC1871C481037D1452FF996B52753041A3CCAF2869BC1EBDF'
-        'Controller\state\native-residency\code-direct-27b-v1\residency_requests.py' = 'CF8F62C71F6E8E4FFCD19FD459F2AA966EB78AB6B4F1340187A0290F35EDC80B'
-    }
-    foreach ($name in $pins.Keys) {
-        if ((Get-FileHash -LiteralPath "$base\$name" -ErrorAction Stop).Hash -cnotin @($pins[$name])) { return $false }
-    }
-    return $true
-}
 $maintenance = 'D:\Docker\Maintenance\WUD-Custom-Updates'
 $lockPath = Join-Path $maintenance 'managed-update.lock'
 if ($ManagedLock.SafeFileHandle.IsClosed -or $ManagedLock.SafeFileHandle.IsInvalid -or -not $ManagedLock.CanRead -or -not $ManagedLock.CanWrite -or $ManagedLock.Name -ine $lockPath) {
