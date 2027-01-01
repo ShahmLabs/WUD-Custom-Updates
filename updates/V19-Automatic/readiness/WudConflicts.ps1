@@ -4,7 +4,7 @@ function Get-ReviewedAwacPins {
         'Mobile\awac-mobile-host.exe' = '54DE91C0AB6476390CCB70303FFED70AC8944BF950C9D4D3A042E0B47A5698B4'
         'Desktop\Client\bridge.py' = 'E9B6301A3A1A14122A54ED0EFDE994F4E0A8FC8E9CFD12F44850532A56FF3844'
         'Desktop\Client\win_pipe.py' = '1A25C832A67CDE85A3BDB695281FB437BEFFA108569C9FEC7978F18DE94630E7'
-        'Controller\Start-AWACController.ps1' = 'C93F3DFE25DD0B2DC33AA0E1B349E373368B35C20E264535C6FAE98AC6002979'
+        'Controller\Start-AWACController.ps1' = 'B91A77040249E0E2954E0EA32DD770781030353F6EEC74D31D07F7A6E89DABDB'
         'Controller\state\production_host_hlv.py' = '07711664E7414AF3BB7F60CFAF75011E87D73944669CC5E9B1ABCEBED9DC28B7'
         'Controller\state\native-residency\code-direct-27b-v1\residency_runtime.py' = '21834281EB44F0EEC1871C481037D1452FF996B52753041A3CCAF2869BC1EBDF'
         'Controller\state\native-residency\code-direct-27b-v1\residency_requests.py' = 'CF8F62C71F6E8E4FFCD19FD459F2AA966EB78AB6B4F1340187A0290F35EDC80B'
@@ -22,7 +22,10 @@ function Test-ReviewedMobileHost($task) {
     if ($running.Count -ne 1 -or $running[0].Path -ine $exe) { return $false }
     $controller = Get-ScheduledTask -TaskPath '\HomeLab\Applications\AWAC\' -TaskName 'StartController' -ErrorAction Stop
     if ($controller.State -ne 'Running' -or @($controller.Actions).Count -ne 1 -or
-        $controller.Actions[0].Execute -ine 'C:\Program Files\PowerShell\7\pwsh.exe' -or
+        $controller.Actions[0].Execute -ine 'C:\Program Files\HomeLab\Workers\AWAC.Supervisor.Host.exe' -or
+        (Get-FileHash -LiteralPath 'C:\Program Files\HomeLab\Workers\AWAC.Supervisor.Host.exe').Hash -cne '8D21504F226D07BCB44E46B13A0A994CE31459FC6C031DF7E538665FFBEF99C6' -or
+        (Get-FileHash -LiteralPath 'C:\Program Files\HomeLab\Workers\AWAC.Supervisor.exe').Hash -cne 'CF92CA680582483F5D2F068F79287296E50D8D74B916D5D2FDFBC093962CC694' -or
+        (Get-FileHash -LiteralPath 'C:\Program Files\HomeLab\Workers\AWAC.Controller.exe').Hash -cne 'B76200913FBC2EBB0CF6E6F66444A7414CBF1E5F610E7F0371F0D5AC847EDFDF' -or
         $controller.Actions[0].Arguments -cne '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Program Files\HomeLab\AWAC\Controller\Start-AWACController.ps1"') { return $false }
     $pins = Get-ReviewedAwacPins
     foreach ($name in $pins.Keys) {

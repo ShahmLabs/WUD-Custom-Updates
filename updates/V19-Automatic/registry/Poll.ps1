@@ -40,7 +40,8 @@ try {
                 foreach ($key in $pins.Keys) {
                     if ((Get-FileHash -LiteralPath "$PSScriptRoot\$key").Hash -cne $pins[$key]) { throw 'Package drift' }
                 }
-                $start = [Diagnostics.ProcessStartInfo]::new("$PSHOME\pwsh.exe")
+                if ((Get-FileHash -LiteralPath 'C:\Program Files\HomeLab\Workers\WUD.AutomaticUpdates.exe').Hash -cne '25439EA37929FABF34B88C400358AF74D79E39C37926C25B9F89B08BAE2672E2') { throw 'WUD update worker drift' }
+                $start = [Diagnostics.ProcessStartInfo]::new('C:\Program Files\HomeLab\Workers\WUD.AutomaticUpdates.exe')
                 $start.UseShellExecute = $false
                 $start.CreateNoWindow = $true
                 foreach ($arg in '-NoProfile','-NonInteractive','-File',"$PSScriptRoot\Invoke-WUDV19Automatic.ps1",'-DashboardId',$id,'-Apply','-ConfirmNoConcurrentMaintenance') {

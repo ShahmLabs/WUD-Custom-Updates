@@ -15,7 +15,10 @@ if ($ScheduledRun) {
     if ($PSScriptRoot -ine $installed -or -not $Apply -or -not $ConfirmNoConcurrentMaintenance) { throw 'Scheduled runner path or arguments mismatch.' }
     $ownTask = Get-ScheduledTask -TaskName 'CoordinateAutomaticUpdates' -TaskPath '\HomeLab\Docker\WUD\' -ErrorAction Stop
     $expectedArgs = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $installed 'Invoke-WUDV19Automatic.ps1') + '" -ScheduledRun -Apply -ConfirmNoConcurrentMaintenance'
-    if ($ownTask.State -ne 'Running' -or -not $ownTask.Settings.Enabled -or @($ownTask.Actions).Count -ne 1 -or $ownTask.Actions[0].Execute -ine 'C:\Program Files\Python313\pythonw.exe' -or (Get-FileHash -LiteralPath 'C:\Program Files\Python313\pythonw.exe').Hash -cne '9C1437A2E692E9EC9D8B9EB0FD8A6432F8376510AC81B174437AD6A216C2C84B' -or $ownTask.Actions[0].Arguments -cne ('-I -S -B -c "import sys,subprocess as s;sys.exit(s.call(sys.argv[1:],creationflags=s.CREATE_NO_WINDOW))" "C:\Program Files\PowerShell\7\pwsh.exe" ' + $expectedArgs)) { throw 'Scheduled task identity mismatch.' }
+    if ($ownTask.State -ne 'Running' -or -not $ownTask.Settings.Enabled -or @($ownTask.Actions).Count -ne 1 -or $ownTask.Actions[0].Execute -ine 'C:\Program Files\HomeLab\Workers\WUD.AutomaticUpdates.Host.exe' -or
+        (Get-FileHash -LiteralPath 'C:\Program Files\HomeLab\Workers\WUD.AutomaticUpdates.Host.exe').Hash -cne 'AFD1D1A924D88C9D500BA691AC119A2CA5ED64F66C988B395E3243EDFE31C99B' -or
+        (Get-FileHash -LiteralPath 'C:\Program Files\HomeLab\Workers\WUD.AutomaticUpdates.exe').Hash -cne '25439EA37929FABF34B88C400358AF74D79E39C37926C25B9F89B08BAE2672E2' -or
+        $ownTask.Actions[0].Arguments -cne $expectedArgs) { throw 'Scheduled task identity mismatch.' }
     $env:WUD_V19_SCHEDULED_RUN = '1'
     $desktop = Join-Path $installed 'Reports'
     if (-not (Test-Path -LiteralPath $desktop -PathType Container)) { throw 'Scheduled report directory missing.' }
