@@ -73,6 +73,7 @@ if ($scan -and $scan.scan_id) {
 }
 
 # Outside scheduled hours require a successful recovery record for this exact API scan.
+$valid = $false
 $completionPath = Join-Path $root 'State\Registry-Recovery\scan-completion.json'
 if (Test-Path -LiteralPath $completionPath) {
     try {
@@ -182,6 +183,27 @@ if ($notified -ne $current -and ($current -eq 'STALE' -or $notified -eq 'STALE')
     Save-ScanState
 }
 Write-Host "WUD scheduled scan: $current | Age: $([math]::Round($age.TotalMinutes)) min"
+
+# Deliver each verified recovery once, independently of the registry-quality push.
+if (!$stale -and $valid -and $lastScan -eq $start -and $completed -ge $now.AddHours(-1)) {
+    $recoveryPath = Join-Path $stateDir 'Registry-Recovery\recovery.json'
+    $stamp = Join-Path $stateDir 'Registry-Recovery\completion-reported.txt'
+    $key = $start.UtcTicks.ToString()
+    if ((Test-Path -LiteralPath $recoveryPath) -and
+        (!(Test-Path -LiteralPath $stamp) -or [IO.File]::ReadAllText($stamp) -cne $key)) {
+        $run = Get-Content -LiteralPath $recoveryPath -Raw | ConvertFrom-Json -DateKind String
+        if ($run.success -eq $true -and $run.scanStartUtc -and
+            [datetimeoffset]::Parse($run.scanStartUtc, [cultureinfo]::InvariantCulture) -eq $start -and
+            $receipt.registryStatus -eq 'up' -and $run.lastApiReturned -eq $receipt.watched -and
+            $run.lastObservedErrors -eq $receipt.errors -and [int]$receipt.errors -ge 0 -and
+            [int]$receipt.errors * 2 -lt [int]$receipt.watched) {
+            $message = "Recovered $($run.slot) at $($completed.LocalDateTime.ToString('yyyy-MM-dd HH:mm:ss')). Watched $([int]$receipt.watched), errors $([int]$receipt.errors)"
+            try { & "$root\Send-WUDKumaHeartbeat.ps1" -Job Scan -Status up -Message $message | Out-Null }
+            catch { throw 'Kuma did not acknowledge scheduled scan recovery' }
+            [IO.File]::WriteAllText($stamp,$key)
+        }
+    }
+}
 
 # A push received during maintenance can leave Kuma without an UP sample
 # when the window closes. Recheck the actual midnight job before refreshing.
