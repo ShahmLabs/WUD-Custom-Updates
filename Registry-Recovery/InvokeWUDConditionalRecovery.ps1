@@ -53,9 +53,11 @@ if ($PSCmdlet.ParameterSetName -eq 'Install') {
     & icacls.exe $stateDir /inheritance:r /grant:r "${user}:(OI)(CI)F" 'SYSTEM:(OI)(CI)F' | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Cannot secure recovery directory. Not installing task.' }
     if ($PSCommandPath -ne $installed) { Copy-Item -LiteralPath $PSCommandPath -Destination $installed -Force }
-    $action=New-ScheduledTaskAction -Execute 'pwsh.exe' -Argument ('-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -RunRecovery' -f $installed)
+    $launcher=Join-Path $stateDir 'WUDRecoveryWindowless.exe'
+    if(!(Test-Path -LiteralPath $launcher -PathType Leaf)){throw 'Windowless recovery launcher missing'}
+    $action=New-ScheduledTaskAction -Execute $launcher -Argument ('"{0}"' -f $installed)
     $triggers=@('04:20','04:50','16:20','16:50') | ForEach-Object { New-ScheduledTaskTrigger -Daily -At $_ }
-    $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 8) -MultipleInstances IgnoreNew -StartWhenAvailable:$false
+    $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 8) -MultipleInstances IgnoreNew -StartWhenAvailable
     $principal=New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
     Register-ScheduledTask -TaskPath $taskPath -TaskName $taskName -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'Only retries a failed WUD scheduled scan, maximum twice per slot. Preserves normal WUD schedule.' | Out-Null
     Write-Outcome 'INSTALLED: Conditional retry task at 04:20, 04:50, 16:20, 16:50. Normal WUD cron unchanged.'
@@ -69,9 +71,13 @@ try { $lock=[System.IO.File]::Open($lockPath,[System.IO.FileMode]::OpenOrCreate,
 catch { Write-Outcome 'SKIP: another recovery attempt is running'; exit 0 }
 try {
     $now=[datetimeoffset]::Now.ToOffset([TimeSpan]::FromHours(3))
-    $slotHour=if($now.Hour -ge 16){16}elseif($now.Hour -ge 4){4}else{-1}
-    if($slotHour -lt 0 -or $now.Hour -gt $slotHour+2) { Write-Outcome 'SKIP: outside recovery window'; exit 0 }
-    $slotTime=[datetimeoffset]::new($now.Year,$now.Month,$now.Day,$slotHour,0,0,[TimeSpan]::FromHours(3))
+    $slotHour=if($now.Hour -ge 16 -or $now.Hour -lt 4){16}else{4}
+    $slotTime=[datetimeoffset]::new($now.Year,$now.Month,$now.Day,$slotHour,0,0,$now.Offset)
+    if($slotTime -gt $now){ $slotTime=$slotTime.AddDays(-1) }
+    # A machine that slept through both retries can catch up on the latest missed slot.
+    if($now -lt $slotTime.AddMinutes(20) -or $now -ge $slotTime.AddHours(12).AddMinutes(-10)){
+        Write-Outcome 'DEFERRED: too close to the regular scan'; exit 0
+    }
     $slotId=$slotTime.ToString('yyyy-MM-ddTHH:mmzzz')
     if(!(Test-Path $scanFile)) { throw 'Scheduled scan state missing' }
     $scan=Get-Content -LiteralPath $scanFile -Raw | ConvertFrom-Json -DateKind String
@@ -107,11 +113,11 @@ try {
                 $receipt.pushed -eq $true -and [int]$receipt.watched -gt 0 -and
                 $receipt.registryStatus -eq 'up' -and [int]$receipt.errors -ge 0 -and
                 ([int]$receipt.errors * 2 -lt [int]$receipt.watched) -and
-                $receiptStart -ge $slotTime -and $receiptStart -lt $slotTime.AddHours(1))
+                $receiptStart -ge $slotTime -and $receiptStart -le $now -and $receiptStart -lt $slotTime.AddHours(1))
         } catch { throw 'Invalid completed-scan success receipt; refusing duplicate scan' }
     }
     if ($receiptIsCurrent) { Write-Outcome 'SKIP: this slot already has an acknowledged successful scan report'; exit 0 }
-    $scanInSlot = ($last -ge $slotTime -and $last -le $slotTime.AddHours(1))
+    $scanInSlot = ($last -ge $slotTime -and $last -le $now -and $last -lt $slotTime.AddHours(12))
     if (-not $scanInSlot) {
         if ($slotTime -lt $guardActivatedAt) {
             Write-Outcome 'SKIP: missing scan in pre-installation slot; no retroactive retry'; exit 0
@@ -165,6 +171,7 @@ try {
     $reporter=Join-Path $stateDir 'ReportCompletedWUDScan.ps1'
     $result=& $reporter -StartUtc $begin.ToUniversalTime().ToString('o') -ExpectedWatched $returned
     if($LASTEXITCODE -ne 0 -or !$result){throw 'Completed-scan result reporter failed'}
+    $state.scanStartUtc=$begin.ToUniversalTime().ToString('o')
     $state.lastApiReturned=$returned
     $state.lastObservedErrors=[int]$result.errors
     $state.lastFinishedSummary=$true
