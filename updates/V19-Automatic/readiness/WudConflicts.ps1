@@ -23,7 +23,7 @@ function Test-ReviewedMobileHost($task) {
     $controller = Get-ScheduledTask -TaskPath '\HomeLab\Applications\AWAC\' -TaskName 'StartController' -ErrorAction Stop
     if ($controller.State -ne 'Running' -or @($controller.Actions).Count -ne 1 -or
         $controller.Actions[0].Execute -ine 'C:\Program Files\HomeLab\Workers\AWAC.Supervisor.Host.exe' -or
-        (Get-FileHash -LiteralPath 'C:\Program Files\HomeLab\Workers\AWAC.Supervisor.Host.exe').Hash -cne '8D21504F226D07BCB44E46B13A0A994CE31459FC6C031DF7E538665FFBEF99C6' -or
+        (Get-FileHash -LiteralPath 'C:\Program Files\HomeLab\Workers\AWAC.Supervisor.Host.exe').Hash -cne '061E365E92D52DB8A975134863785BECACC9B995495556713D6CB41E8FC06318' -or
         (Get-FileHash -LiteralPath 'C:\Program Files\HomeLab\Workers\AWAC.Supervisor.exe').Hash -cne 'CF92CA680582483F5D2F068F79287296E50D8D74B916D5D2FDFBC093962CC694' -or
         (Get-FileHash -LiteralPath 'C:\Program Files\HomeLab\Workers\AWAC.Controller.exe').Hash -cne 'B76200913FBC2EBB0CF6E6F66444A7414CBF1E5F610E7F0371F0D5AC847EDFDF' -or
         $controller.Actions[0].Arguments -cne '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Program Files\HomeLab\AWAC\Controller\Start-AWACController.ps1"') { return $false }
