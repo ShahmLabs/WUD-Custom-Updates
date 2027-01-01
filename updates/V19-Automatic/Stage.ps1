@@ -1,6 +1,7 @@
 # Assemble the flat runtime expected by the installed scripts.
 [CmdletBinding()]
-param([string]$Destination = (Join-Path ([IO.Path]::GetTempPath()) ('WUD-Custom-Updates-' + [guid]::NewGuid())), [switch]$PairAwac)
+param([string]$Destination = (Join-Path ([IO.Path]::GetTempPath()) ('WUD-Custom-Updates-' + [guid]::NewGuid())), [switch]$PairAwac,
+    [string]$AwacRoot = 'C:\Program Files\HomeLab\AWAC')
 $ErrorActionPreference = 'Stop'
 $target = New-Item -ItemType Directory -Path $Destination
 # Build only the AWAC handoff against the currently approved local release.
@@ -32,6 +33,14 @@ if ($PairAwac) {
         $hash = (Get-FileHash -LiteralPath $copy).Hash
         if (!$changes.ContainsKey($name) -and $hash -cne $pins[$name]) { throw "File changed during staging: $name" }
         $pins[$name] = $hash
+    }
+    . (Join-Path $target.FullName 'WudConflicts.ps1')
+    $review = Get-ReviewedAwacPins
+    foreach ($relative in $review.Keys) {
+        $dependency = Join-Path $AwacRoot $relative
+        if ((Get-FileHash -LiteralPath $dependency -ErrorAction Stop).Hash -cnotin @($review[$relative])) {
+            throw "AWAC release mismatch: $relative"
+        }
     }
     [IO.File]::WriteAllText((Join-Path $target.FullName 'PackageHashes.json'), ($pins | ConvertTo-Json))
     $target.FullName

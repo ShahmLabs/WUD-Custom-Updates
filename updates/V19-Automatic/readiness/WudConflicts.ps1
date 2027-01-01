@@ -6,7 +6,7 @@ function Get-ReviewedAwacPins {
         'Desktop\Client\win_pipe.py' = '1A25C832A67CDE85A3BDB695281FB437BEFFA108569C9FEC7978F18DE94630E7'
         'Controller\Start-AWACController.ps1' = 'A1EFC044CCA552BCE007021BD2A76E7B43AEF13F426F1D029F1A9ADED560D95F'
         'Controller\state\production_host_hlv.py' = '07711664E7414AF3BB7F60CFAF75011E87D73944669CC5E9B1ABCEBED9DC28B7'
-        'Controller\state\native-residency\code-direct-27b-v1\residency_runtime.py' = '21834281EB44F0EEC1871C481037D1452FF996B52753041A3CCAF2869BC1EBDF'
+        'Controller\state\native-residency\code-direct-27b-v1\residency_runtime.py' = '80A873847D1104F454594D73C268DEB775C2D99348156390135B906D78714F8A'
         'Controller\state\native-residency\code-direct-27b-v1\residency_requests.py' = 'CF8F62C71F6E8E4FFCD19FD459F2AA966EB78AB6B4F1340187A0290F35EDC80B'
     }
 }
